@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>파이썬 퀴즈 끝판왕</title>
+
+<script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
+
+<style>
+body {
+    font-family: Arial;
+    text-align: center;
+    margin-top: 30px;
+}
+
+#question {
+    font-size: 20px;
+    margin: 20px;
+    white-space: pre-line;
+}
+
+textarea {
+    width: 350px;
+    height: 100px;
+    font-size: 14px;
+    padding: 10px;
+    resize: none;
+}
+
+button {
+    margin: 8px;
+    padding: 10px 18px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+#result {
+    margin-top: 15px;
+    font-weight: bold;
+}
+
+#output {
+    margin-top: 10px;
+    background: #111;
+    color: #0f0;
+    padding: 10px;
+    width: 350px;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: left;
+    min-height: 60px;
+}
+
+#choices button {
+    display: block;
+    margin: 5px auto;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🐍 파이썬 퀴즈 (최종)</h1>
+
+<div>
+난이도:
+<select id="level">
+    <option value="easy">기초</option>
+    <option value="medium">중급</option>
+    <option value="hard">고급</option>
+</select>
+</div>
+
+<div id="score">점수: 0</div>
+
+<div id="question">문제를 생성하세요!</div>
+
+<div id="choices"></div>
+
+<textarea id="answer" placeholder="코드를 입력하세요"></textarea>
+
+<br>
+<button onclick="generateQuestion()">문제 생성</button>
+<button onclick="checkAnswer()">정답 확인</button>
+<button onclick="runPython()">코드 실행 ▶</button>
+
+<div id="result"></div>
+
+<div id="output">실행 결과:</div>
+
+<script>
+let pyodide;
+let score = 0;
+let currentAnswers = [];
+let isMC = false;
+
+// Pyodide 로딩
+async function loadPython() {
+    pyodide = await loadPyodide();
+}
+loadPython();
+
+function normalize(str) {
+    return str.replace(/\s/g, "").replace(/"/g, "'").toLowerCase();
+}
+
+// 🔥 문제 자동 생성 (100개 이상 효과)
+function generateBulkQuestions() {
+    let arr = [];
+
+    for (let i = 1; i <= 50; i++) {
+        arr.push({
+            q: i + "를 출력하세요",
+            a: [`print(${i})`]
+        });
+    }
+
+    for (let i = 1; i <= 30; i++) {
+        arr.push({
+            q: `변수 x에 ${i} 저장 후 출력`,
+            a: [`x=${i}\nprint(x)`]
+        });
+    }
+
+    return arr;
+}
+
+const questionBank = {
+easy: [
+    { q: "Hello 출력", a: ["print('Hello')", 'print("Hello")'] },
+    { q: "숫자 10 출력", a: ["print(10)"] },
+    ...generateBulkQuestions()
+],
+
+medium: [
+    {
+        q: "a=3, b=4 합 출력",
+        a: ["a=3\nb=4\nprint(a+b)"]
+    },
+    {
+        type: "mc",
+        q: "리스트 기호?",
+        choices: ["()", "[]", "{}"],
+        a: ["[]"]
+    }
+],
+
+hard: [
+    {
+        q: "1~5 반복 출력",
+        a: ["for i in range(1,6):\n print(i)"]
+    },
+    {
+        q: "함수로 2+3 반환 후 출력",
+        a: ["def f():\n return 2+3\nprint(f())"]
+    }
+]
+};
+
+function generateQuestion() {
+    const level = document.getElementById("level").value;
+    const list = questionBank[level];
+    const q = list[Math.floor(Math.random() * list.length)];
+
+    document.getElementById("question").innerText = q.q;
+    currentAnswers = q.a;
+    isMC = q.type === "mc";
+
+    document.getElementById("choices").innerHTML = "";
+    document.getElementById("answer").value = "";
+    document.getElementById("result").innerText = "";
+
+    if (isMC) {
+        q.choices.forEach(c => {
+            let btn = document.createElement("button");
+            btn.innerText = c;
+            btn.onclick = () => checkMC(c);
+            document.getElementById("choices").appendChild(btn);
+        });
+    }
+}
+
+function checkMC(choice) {
+    if (currentAnswers.includes(choice)) {
+        score++;
+        result("✅ 정답", "green");
+    } else {
+        result("❌ 틀림", "red");
+    }
+    updateScore();
+}
+
+function checkAnswer() {
+    const user = normalize(document.getElementById("answer").value);
+    const ok = currentAnswers.some(a => normalize(a) === user);
+
+    if (ok) {
+        score++;
+        result("✅ 정답", "green");
+    } else {
+        result("❌ 틀림", "red");
+    }
+    updateScore();
+}
+
+function result(msg, color) {
+    let r = document.getElementById("result");
+    r.innerText = msg;
+    r.style.color = color;
+}
+
+function updateScore() {
+    document.getElementById("score").innerText = "점수: " + score;
+}
+
+// 🔥 Python 실행
+async function runPython() {
+    const code = document.getElementById("answer").value;
+    let outputDiv = document.getElementById("output");
+
+    try {
+        pyodide.runPython(`
+import sys
+from io import StringIO
+sys.stdout = StringIO()
+        `);
+
+        pyodide.runPython(code);
+
+        let result = pyodide.runPython("sys.stdout.getvalue()");
+        outputDiv.innerText = "실행 결과:\n" + result;
+
+    } catch (err) {
+        outputDiv.innerText = "에러:\n" + err;
+    }
+}
+</script>
+
+</body>
+</html>
