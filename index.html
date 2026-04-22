@@ -1,240 +1,147 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="UTF-8">
-<title>파이썬 퀴즈 끝판왕</title>
-
-<script src="https://cdn.jsdelivr.net/pyodide/v0.25.1/full/pyodide.js"></script>
-
-<style>
-body {
-    font-family: Arial;
-    text-align: center;
-    margin-top: 30px;
-}
-
-#question {
-    font-size: 20px;
-    margin: 20px;
-    white-space: pre-line;
-}
-
-textarea {
-    width: 350px;
-    height: 100px;
-    font-size: 14px;
-    padding: 10px;
-    resize: none;
-}
-
-button {
-    margin: 8px;
-    padding: 10px 18px;
-    font-size: 14px;
-    cursor: pointer;
-}
-
-#result {
-    margin-top: 15px;
-    font-weight: bold;
-}
-
-#output {
-    margin-top: 10px;
-    background: #111;
-    color: #0f0;
-    padding: 10px;
-    width: 350px;
-    margin-left: auto;
-    margin-right: auto;
-    text-align: left;
-    min-height: 60px;
-}
-
-#choices button {
-    display: block;
-    margin: 5px auto;
-}
-</style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Master Challenge</title>
+    <script src="https://cdn.jsdelivr.net/pyodide/v0.23.4/full/pyodide.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .correct { border: 2px solid #10b981; background-color: #ecfdf5; }
+        .wrong { border: 2px solid #ef4444; background-color: #fef2f2; }
+        #loading { display: none; }
+    </style>
 </head>
+<body class="bg-gray-50 min-h-screen p-4 md:p-8">
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-8 text-center">
+            <h1 class="text-4xl font-bold text-blue-600 mb-2">Python Master Challenge</h1>
+            <p class="text-gray-600">최하부터 최상까지, 당신의 파이썬 실력을 증명하세요.</p>
+        </header>
 
-<body>
+        <div class="flex flex-wrap gap-2 mb-6 justify-center">
+            <button onclick="loadProblem(0)" class="px-4 py-2 bg-green-500 text-white rounded-full hover:bg-green-600 transition">최하 (입문)</button>
+            <button onclick="loadProblem(1)" class="px-4 py-2 bg-blue-500 text-white rounded-full hover:bg-blue-600 transition">중 (중급)</button>
+            <button onclick="loadProblem(2)" class="px-4 py-2 bg-red-500 text-white rounded-full hover:bg-red-600 transition">최상 (전문)</button>
+        </div>
 
-<h1>🐍 파이썬 퀴즈 (최종)</h1>
+        <div class="grid md:grid-cols-2 gap-6">
+            <div class="bg-white p-6 rounded-xl shadow-md">
+                <h2 id="prob-title" class="text-2xl font-bold mb-4 text-gray-800">문제를 선택해주세요</h2>
+                <div id="prob-desc" class="text-gray-600 mb-4 whitespace-pre-line leading-relaxed">
+                    상단의 버튼을 클릭하여 도전을 시작하세요.
+                </div>
+                <div class="bg-blue-50 p-4 rounded-lg">
+                    <h3 class="font-semibold text-blue-800 mb-1">예시 입력/출력</h3>
+                    <p id="prob-example" class="text-sm font-mono text-blue-900"></p>
+                </div>
+            </div>
 
-<div>
-난이도:
-<select id="level">
-    <option value="easy">기초</option>
-    <option value="medium">중급</option>
-    <option value="hard">고급</option>
-</select>
-</div>
+            <div class="flex flex-col gap-4">
+                <div class="relative">
+                    <textarea id="code-editor" class="w-full h-64 p-4 font-mono text-sm bg-gray-900 text-green-400 rounded-xl shadow-inner focus:outline-none focus:ring-2 focus:ring-blue-400" spellcheck="false" placeholder="여기에 파이썬 코드를 작성하세요..."></textarea>
+                    <div id="loading" class="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center rounded-xl text-white">
+                        파이썬 엔진 로딩 중...
+                    </div>
+                </div>
+                
+                <button onclick="runCode()" id="run-btn" class="w-full py-4 bg-blue-600 text-white font-bold rounded-xl hover:bg-blue-700 transition shadow-lg">
+                    코드 실행 및 제출
+                </button>
 
-<div id="score">점수: 0</div>
+                <div id="result-box" class="hidden p-4 rounded-xl transition-all">
+                    <h3 id="result-status" class="font-bold mb-1"></h3>
+                    <pre id="result-output" class="text-sm font-mono whitespace-pre-wrap"></pre>
+                </div>
+            </div>
+        </div>
+    </div>
 
-<div id="question">문제를 생성하세요!</div>
+    <script>
+        let pyodide;
+        const problems = [
+            {
+                title: "[최하] 두 수의 합",
+                desc: "두 변수 a와 b에 각각 5와 10이 저장되어 있습니다. print()를 사용하여 두 수의 합을 출력하세요.",
+                example: "출력 결과: 15",
+                answer: "15",
+                initial: "a = 5\nb = 10\n# 여기에 코드를 작성하세요\n"
+            },
+            {
+                title: "[중급] 소수 판별기",
+                desc: "함수 is_prime(n)을 완성하여 n이 소수이면 True, 아니면 False를 반환하세요. (n은 2 이상의 정수)",
+                example: "입력: is_prime(7) -> 출력: True",
+                answer: "True\nFalse",
+                initial: "def is_prime(n):\n    # 여기에 코드를 작성하세요\n    pass\n\nprint(is_prime(7))\nprint(is_prime(10))"
+            },
+            {
+                title: "[최상] 비트 카운팅 최적화",
+                desc: "주어진 정수 n을 2진수로 변환했을 때, '1'의 개수를 반환하는 함수 count_bits(n)을 작성하세요. 루프를 최소화하는 방식을 고민해보세요.",
+                example: "입력: count_bits(1234) -> 출력: 5",
+                answer: "5\n10",
+                initial: "def count_bits(n):\n    # 여기에 코드를 작성하세요\n    pass\n\nprint(count_bits(1234))\nprint(count_bits(1023))"
+            }
+        ];
 
-<div id="choices"></div>
+        let currentProbIndex = null;
 
-<textarea id="answer" placeholder="코드를 입력하세요"></textarea>
+        async function initPyodide() {
+            document.getElementById('loading').style.display = 'flex';
+            pyodide = await loadPyodide();
+            document.getElementById('loading').style.display = 'none';
+        }
 
-<br>
-<button onclick="generateQuestion()">문제 생성</button>
-<button onclick="checkAnswer()">정답 확인</button>
-<button onclick="runPython()">코드 실행 ▶</button>
+        function loadProblem(index) {
+            currentProbIndex = index;
+            const prob = problems[index];
+            document.getElementById('prob-title').innerText = prob.title;
+            document.getElementById('prob-desc').innerText = prob.desc;
+            document.getElementById('prob-example').innerText = prob.example;
+            document.getElementById('code-editor').value = prob.initial;
+            document.getElementById('result-box').classList.add('hidden');
+        }
 
-<div id="result"></div>
+        async function runCode() {
+            if (!pyodide) await initPyodide();
+            if (currentProbIndex === null) return alert("문제를 먼저 선택해주세요.");
 
-<div id="output">실행 결과:</div>
+            const code = document.getElementById('code-editor').value;
+            const resultBox = document.getElementById('result-box');
+            const resultStatus = document.getElementById('result-status');
+            const resultOutput = document.getElementById('result-output');
 
-<script>
-let pyodide;
-let score = 0;
-let currentAnswers = [];
-let isMC = false;
+            try {
+                // 표준 출력 캡처
+                pyodide.runPython(`
+                    import sys
+                    import io
+                    sys.stdout = io.StringIO()
+                `);
+                
+                await pyodide.runPythonAsync(code);
+                
+                let output = pyodide.runPython("sys.stdout.getvalue()").trim();
+                let expected = problems[currentProbIndex].answer.trim();
 
-// Pyodide 로딩
-async function loadPython() {
-    pyodide = await loadPyodide();
-}
-loadPython();
+                resultBox.classList.remove('hidden', 'correct', 'wrong');
+                resultOutput.innerText = `[내 출력]\n${output}`;
 
-function normalize(str) {
-    return str.replace(/\s/g, "").replace(/"/g, "'").toLowerCase();
-}
+                if (output === expected) {
+                    resultStatus.innerText = "✅ 정답입니다! 완벽해요.";
+                    resultBox.classList.add('correct');
+                } else {
+                    resultStatus.innerText = "❌ 오답입니다. 다시 시도해보세요.";
+                    resultBox.classList.add('wrong');
+                }
+            } catch (err) {
+                resultBox.classList.remove('hidden', 'correct');
+                resultBox.classList.add('wrong');
+                resultStatus.innerText = "⚠️ 런타임 에러 발생";
+                resultOutput.innerText = err;
+            }
+        }
 
-// 🔥 문제 자동 생성 (100개 이상 효과)
-function generateBulkQuestions() {
-    let arr = [];
-
-    for (let i = 1; i <= 50; i++) {
-        arr.push({
-            q: i + "를 출력하세요",
-            a: [`print(${i})`]
-        });
-    }
-
-    for (let i = 1; i <= 30; i++) {
-        arr.push({
-            q: `변수 x에 ${i} 저장 후 출력`,
-            a: [`x=${i}\nprint(x)`]
-        });
-    }
-
-    return arr;
-}
-
-const questionBank = {
-easy: [
-    { q: "Hello 출력", a: ["print('Hello')", 'print("Hello")'] },
-    { q: "숫자 10 출력", a: ["print(10)"] },
-    ...generateBulkQuestions()
-],
-
-medium: [
-    {
-        q: "a=3, b=4 합 출력",
-        a: ["a=3\nb=4\nprint(a+b)"]
-    },
-    {
-        type: "mc",
-        q: "리스트 기호?",
-        choices: ["()", "[]", "{}"],
-        a: ["[]"]
-    }
-],
-
-hard: [
-    {
-        q: "1~5 반복 출력",
-        a: ["for i in range(1,6):\n print(i)"]
-    },
-    {
-        q: "함수로 2+3 반환 후 출력",
-        a: ["def f():\n return 2+3\nprint(f())"]
-    }
-]
-};
-
-function generateQuestion() {
-    const level = document.getElementById("level").value;
-    const list = questionBank[level];
-    const q = list[Math.floor(Math.random() * list.length)];
-
-    document.getElementById("question").innerText = q.q;
-    currentAnswers = q.a;
-    isMC = q.type === "mc";
-
-    document.getElementById("choices").innerHTML = "";
-    document.getElementById("answer").value = "";
-    document.getElementById("result").innerText = "";
-
-    if (isMC) {
-        q.choices.forEach(c => {
-            let btn = document.createElement("button");
-            btn.innerText = c;
-            btn.onclick = () => checkMC(c);
-            document.getElementById("choices").appendChild(btn);
-        });
-    }
-}
-
-function checkMC(choice) {
-    if (currentAnswers.includes(choice)) {
-        score++;
-        result("✅ 정답", "green");
-    } else {
-        result("❌ 틀림", "red");
-    }
-    updateScore();
-}
-
-function checkAnswer() {
-    const user = normalize(document.getElementById("answer").value);
-    const ok = currentAnswers.some(a => normalize(a) === user);
-
-    if (ok) {
-        score++;
-        result("✅ 정답", "green");
-    } else {
-        result("❌ 틀림", "red");
-    }
-    updateScore();
-}
-
-function result(msg, color) {
-    let r = document.getElementById("result");
-    r.innerText = msg;
-    r.style.color = color;
-}
-
-function updateScore() {
-    document.getElementById("score").innerText = "점수: " + score;
-}
-
-// 🔥 Python 실행
-async function runPython() {
-    const code = document.getElementById("answer").value;
-    let outputDiv = document.getElementById("output");
-
-    try {
-        pyodide.runPython(`
-import sys
-from io import StringIO
-sys.stdout = StringIO()
-        `);
-
-        pyodide.runPython(code);
-
-        let result = pyodide.runPython("sys.stdout.getvalue()");
-        outputDiv.innerText = "실행 결과:\n" + result;
-
-    } catch (err) {
-        outputDiv.innerText = "에러:\n" + err;
-    }
-}
-</script>
-
+        initPyodide();
+    </script>
 </body>
 </html>
